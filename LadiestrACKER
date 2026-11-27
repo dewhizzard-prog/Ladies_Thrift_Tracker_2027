@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thrift Contribution Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="bg-teal-800 text-white shadow-md no-print">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center space-x-2.5">
+        <div class="bg-teal-600 p-2 rounded-lg">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-tight">Thrift Contribution Tracker</h1>
+          <p class="text-xs text-teal-200">Live Member &amp; Admin Portal</p>
+        </div>
+      </div>
+      <div id="navActions" class="hidden flex items-center space-x-3">
+        <span id="roleBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-900 text-teal-100"></span>
+        <button onclick="logout()" class="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg font-medium transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
+
+    <!-- LOGIN SCREEN -->
+    <section id="loginView" class="max-w-md mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 bg-teal-50 text-teal-700 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">Enter Access Code</h2>
+        <p class="text-sm text-slate-500 mt-1">Enter your personal member code (e.g., <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">OLORI-01</code>) to view your statement, or enter the Admin PIN.</p>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label for="accessCode" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Unique Code or Admin PIN</label>
+          <input
+            id="accessCode"
+            type="text"
+            required
+            autocomplete="off"
+            placeholder="e.g. OLORI-01"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-600 focus:border-teal-600 outline-none text-center text-lg font-semibold tracking-widest uppercase"
+          />
+        </div>
+        <button
+          id="loginBtn"
+          type="submit"
+          class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-3 rounded-xl transition shadow-sm flex items-center justify-center space-x-2"
+        >
+          <span>View Dashboard</span>
+        </button>
+      </form>
+
+      <div id="loginError" class="hidden mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm text-center"></div>
+    </section>
+
+    <!-- LOADING SPINNER -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-50 flex items-center justify-center">
+      <div class="bg-white px-6 py-4 rounded-xl shadow-lg flex items-center space-x-3">
+        <svg class="animate-spin h-5 w-5 text-teal-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span id="loadingText" class="text-sm font-medium text-slate-700">Syncing with Google Sheet...</span>
+      </div>
+    </div>
+
+    <!-- MEMBER READ-ONLY DASHBOARD -->
+    <section id="memberView" class="hidden space-y-6">
+      <!-- Member Header & Export Buttons -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 print-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-teal-700">Member Statement (Read-Only)</span>
+          <h2 id="mName" class="text-2xl font-bold text-slate-900 mt-0.5">—</h2>
+          <p class="text-sm text-slate-500 mt-0.5">
+            Member ID: <span id="mId" class="font-medium text-slate-700">—</span> &bull;
+            Code: <span id="mCode" class="font-mono font-medium text-slate-700">—</span>
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+          <button onclick="refreshData()" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+            Refresh
+          </button>
+          <button onclick="exportMemberCSV()" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+            Export CSV
+          </button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium transition">
+            Print / Save PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Current Net Balance</p>
+          <p id="mNetBalance" class="text-2xl font-bold text-teal-700 mt-1">$0.00</p>
+          <p id="mCounts" class="text-xs text-slate-400 mt-1">0 deposits &bull; 0 cashouts</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Contribution Target</p>
+          <p id="mTarget" class="text-2xl font-bold text-slate-800 mt-1">$0.00</p>
+          <div id="mProgressWrap" class="mt-2 hidden">
+            <div class="w-full bg-slate-100 rounded-full h-1.5">
+              <div id="mProgressBar" class="bg-teal-600 h-1.5 rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Scheduled Payout Slot</p>
+          <p id="mPayout" class="text-2xl font-bold text-slate-800 mt-1">TBD</p>
+          <p class="text-xs text-slate-400 mt-1">Assigned thrift turn</p>
+        </div>
+      </div>
+
+      <!-- Member Transaction Ledger -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-card">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">Contribution &amp; Cashout History</h3>
+          <span id="mTxCount" class="text-xs font-medium text-slate-500">0 entries</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-6 py-3">Date</th>
+                <th class="px-6 py-3">Type</th>
+                <th class="px-6 py-3">Method</th>
+                <th class="px-6 py-3">Reference / Notes</th>
+                <th class="px-6 py-3 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="mTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN DASHBOARD -->
+    <section id="adminView" class="hidden space-y-6">
+      <!-- Admin Header & Controls -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 print-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Administrator Console</span>
+          <h2 class="text-2xl font-bold text-slate-900 mt-0.5">Group Thrift Ledger</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Record fortnightly deposits, mid-month cashouts (negative amounts), or export master statements.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+          <button onclick="refreshData()" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+            Sync Sheet
+          </button>
+          <button onclick="exportAdminCSV()" class="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+            Export Master CSV
+          </button>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition">
+            Print Master PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Net Pool Balance</p>
+          <p id="aTotalPool" class="text-2xl font-bold text-teal-700 mt-1">$0.00</p>
+          <p class="text-xs text-slate-400 mt-1">Deposits minus mid-month cashouts</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Members</p>
+          <p id="aMemberCount" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Each isolated by unique code</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 print-card">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Ledger Entries</p>
+          <p id="aTxCount" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Synced with Google Sheets</p>
+        </div>
+      </div>
+
+      <!-- Quick Add Deposit / Mid-Month Cashout Form -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <h3 class="font-bold text-slate-800">Record Fortnightly Deposit or Mid-Month Cashout</h3>
+          <span class="text-xs text-slate-500">Tip: Enter a negative number (e.g. <code class="bg-red-50 text-red-700 px-1.5 py-0.5 rounded">-200</code>) for a mid-month cashout.</span>
+        </div>
+
+        <form id="addEntryForm" onsubmit="handleAddEntry(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="lg:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Member</label>
+            <select id="entryMember" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 outline-none bg-white"></select>
+          </div>
+
+          <div class="lg:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Amount ($)</label>
+            <input
+              id="entryAmount"
+              type="number"
+              step="0.01"
+              required
+              placeholder="e.g. 500 or -200"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 outline-none"
+            />
+          </div>
+
+          <div class="lg:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+            <input
+              id="entryDate"
+              type="date"
+              required
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 outline-none"
+            />
+          </div>
+
+          <div class="lg:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Method / Type</label>
+            <select id="entryMethod" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 outline-none bg-white">
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+              <option value="PayID / Instant">PayID / Instant</option>
+              <option value="Mid-Month Cashout">Mid-Month Cashout</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ref / Notes</label>
+            <input
+              id="entryNotes"
+              type="text"
+              placeholder="Optional note"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 outline-none"
+            />
+          </div>
+
+          <div class="lg:col-span-1 flex items-end">
+            <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2 px-4 rounded-lg text-sm transition shadow-sm">
+              + Save Entry
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Member Balances Summary Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-card">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">Member Standings &amp; Access Codes</h3>
+          <span class="text-xs text-slate-500">Share each member's unique code with them</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-6 py-3">Member</th>
+                <th class="px-6 py-3">Access Code</th>
+                <th class="px-6 py-3">Payout Slot</th>
+                <th class="px-6 py-3 text-right">Total Deposits</th>
+                <th class="px-6 py-3 text-right">Cashouts</th>
+                <th class="px-6 py-3 text-right">Net Balance</th>
+              </tr>
+            </thead>
+            <tbody id="aMembersBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Full Master Transaction Ledger -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-card">
+        <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 class="font-bold text-slate-800">All Transactions</h3>
+          <select id="filterMemberSelect" onchange="renderAdminTables()" class="no-print px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium bg-white">
+            <option value="ALL">All Members</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-6 py-3">Date</th>
+                <th class="px-6 py-3">Member</th>
+                <th class="px-6 py-3">Type</th>
+                <th class="px-6 py-3">Method</th>
+                <th class="px-6 py-3">Notes</th>
+                <th class="px-6 py-3 text-right">Amount</th>
+                <th class="px-6 py-3 text-right no-print">Action</th>
+              </tr>
+            </thead>
+            <tbody id="aTxBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // LIVE GOOGLE APPS SCRIPT WEB APP URL
+    const API_URL = "https://script.google.com/macros/s/AKfycbwqDNcB2wB446gOmp1ZX4TLQR-rupOfAScAEFOLoOzxBCcj2y5A87eu2X2KcHm7yXhS/exec";
+    const CURRENCY = "$";
+
+    let currentCode = "";
+    let currentRole = "";
+    let state = {
+      member: null,
+      members: [],
+      contributions: []
+    };
+
+    // Set default date to today in form
+    document.addEventListener("DOMContentLoaded", () => {
+      const today = new Date().toISOString().split("T")[0];
+      const dateInput = document.getElementById("entryDate");
+      if (dateInput) dateInput.value = today;
+
+      // Auto-select Mid-Month Cashout if negative number typed
+      const amtInput = document.getElementById("entryAmount");
+      const methodSelect = document.getElementById("entryMethod");
+      if (amtInput && methodSelect) {
+        amtInput.addEventListener("input", () => {
+          const val = parseFloat(amtInput.value);
+          if (!isNaN(val) && val < 0) {
+            methodSelect.value = "Mid-Month Cashout";
+          } else if (!isNaN(val) && val > 0 && methodSelect.value === "Mid-Month Cashout") {
+            methodSelect.value = "Bank Transfer";
+          }
+        });
+      }
+    });
+
+    function showLoading(show, text = "Syncing with Google Sheet...") {
+      document.getElementById("loadingText").textContent = text;
+      document.getElementById("loadingOverlay").classList.toggle("hidden", !show);
+    }
+
+    function formatMoney(val) {
+      const num = Number(val || 0);
+      const absStr = Math.abs(num).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return num < 0 ? `-${CURRENCY}${absStr}` : `${CURRENCY}${absStr}`;
+    }
+
+    function formatDateStr(rawDate) {
+      if (!rawDate) return "-";
+      const str = String(rawDate);
+      if (str.includes("T")) return str.split("T")[0];
+      return str;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const codeInput = document.getElementById("accessCode").value.trim();
+      if (!codeInput) return;
+
+      document.getElementById("loginError").classList.add("hidden");
+      await fetchDashboardData(codeInput);
+    }
+
+    async function refreshData() {
+      if (!currentCode) return;
+      await fetchDashboardData(currentCode);
+    }
+
+    async function fetchDashboardData(code) {
+      showLoading(true, "Verifying access & loading ledger...");
+      try {
+        const res = await fetch(`${API_URL}?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+
+        if (data.error) {
+          showLoading(false);
+          const errBox = document.getElementById("loginError");
+          errBox.textContent = data.error;
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        currentCode = code;
+        currentRole = data.role;
+
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("navActions").classList.remove("hidden");
+
+        if (data.role === "admin") {
+          state.members = data.members || [];
+          state.contributions = data.contributions || [];
+          document.getElementById("roleBadge").textContent = "ADMIN MODE";
+          document.getElementById("memberView").classList.add("hidden");
+          document.getElementById("adminView").classList.remove("hidden");
+          renderAdminDashboard();
+        } else {
+          state.member = data.member;
+          state.contributions = data.contributions || [];
+          document.getElementById("roleBadge").textContent = "MEMBER VIEW";
+          document.getElementById("adminView").classList.add("hidden");
+          document.getElementById("memberView").classList.remove("hidden");
+          renderMemberDashboard();
+        }
+      } catch (err) {
+        const errBox = document.getElementById("loginError");
+        errBox.textContent = "Connection error. Please verify the Apps Script deployment is set to 'Anyone'.";
+        errBox.classList.remove("hidden");
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function logout() {
+      currentCode = "";
+      currentRole = "";
+      state = { member: null, members: [], contributions: [] };
+      document.getElementById("accessCode").value = "";
+      document.getElementById("loginError").classList.add("hidden");
+      document.getElementById("navActions").classList.add("hidden");
+      document.getElementById("memberView").classList.add("hidden");
+      document.getElementById("adminView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    // RENDER MEMBER VIEW
+    function renderMemberDashboard() {
+      const m = state.member;
+      const txs = [...state.contributions].sort((a, b) => formatDateStr(b.Date).localeCompare(formatDateStr(a.Date)));
+
+      document.getElementById("mName").textContent = m.Name;
+      document.getElementById("mId").textContent = m.MemberID;
+      document.getElementById("mCode").textContent = m.Code;
+      document.getElementById("mPayout").textContent = m.PayoutMonth || "TBD";
+
+      let net = 0;
+      let depCount = 0;
+      let outCount = 0;
+
+      txs.forEach(c => {
+        const amt = Number(c.Amount || 0);
+        net += amt;
+        if (amt < 0) outCount++;
+        else depCount++;
+      });
+
+      const target = Number(m.Target || 0);
+      document.getElementById("mNetBalance").textContent = formatMoney(net);
+      document.getElementById("mCounts").textContent = `${depCount} deposit${depCount === 1 ? "" : "s"} • ${outCount} cashout${outCount === 1 ? "" : "s"}`;
+      document.getElementById("mTarget").textContent = formatMoney(target);
+
+      const progWrap = document.getElementById("mProgressWrap");
+      if (target > 0) {
+        progWrap.classList.remove("hidden");
+        const pct = Math.min(100, Math.max(0, (net / target) * 100));
+        document.getElementById("mProgressBar").style.width = `${pct}%`;
+      } else {
+        progWrap.classList.add("hidden");
+      }
+
+      document.getElementById("mTxCount").textContent = `${txs.length} ${txs.length === 1 ? "entry" : "entries"}`;
+      const tbody = document.getElementById("mTableBody");
+
+      if (txs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">No contributions or cashouts recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = txs.map(c => {
+        const amt = Number(c.Amount || 0);
+        const isOut = amt < 0;
+        const badge = isOut
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700 border border-red-200">Cashout</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">Deposit</span>`;
+        const amtClass = isOut ? "text-red-600 font-semibold" : "text-teal-700 font-semibold";
+        const amtStr = isOut ? `-${CURRENCY}${Math.abs(amt).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : `+${CURRENCY}${amt.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+        const noteText = [c.Reference, c.Notes].filter(Boolean).join(" — ") || "-";
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-6 py-3.5 whitespace-nowrap text-slate-700">${formatDateStr(c.Date)}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap">${badge}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap text-slate-600">${c.Method || "-"}</td>
+            <td class="px-6 py-3.5 text-slate-500">${escapeHtml(noteText)}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap text-right ${amtClass}">${amtStr}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // RENDER ADMIN VIEW
+    function renderAdminDashboard() {
+      const members = state.members;
+      const txs = state.contributions;
+
+      // Populate member dropdowns
+      const entryMemberSel = document.getElementById("entryMember");
+      const filterMemberSel = document.getElementById("filterMemberSelect");
+      const prevFilter = filterMemberSel.value || "ALL";
+
+      entryMemberSel.innerHTML = members.map(m =>
+        `<option value="${escapeHtml(m.MemberID)}">${escapeHtml(m.Name)} (${escapeHtml(m.Code)})</option>`
+      ).join("");
+
+      filterMemberSel.innerHTML = `<option value="ALL">All Members (${members.length})</option>` +
+        members.map(m => `<option value="${escapeHtml(m.MemberID)}">${escapeHtml(m.Name)}</option>`).join("");
+      filterMemberSel.value = prevFilter;
+
+      // KPIs
+      const totalPool = txs.reduce((sum, c) => sum + Number(c.Amount || 0), 0);
+      document.getElementById("aTotalPool").textContent = formatMoney(totalPool);
+      document.getElementById("aMemberCount").textContent = members.length;
+      document.getElementById("aTxCount").textContent = txs.length;
+
+      // Member Standings Table
+      const mBody = document.getElementById("aMembersBody");
+      mBody.innerHTML = members.map(m => {
+        const mTxs = txs.filter(c => c.MemberID === m.MemberID);
+        const deposits = mTxs.filter(c => Number(c.Amount) >= 0).reduce((s, c) => s + Number(c.Amount || 0), 0);
+        const cashouts = mTxs.filter(c => Number(c.Amount) < 0).reduce((s, c) => s + Number(c.Amount || 0), 0);
+        const net = deposits + cashouts;
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-6 py-3.5 font-semibold text-slate-800">${escapeHtml(m.Name)} <span class="text-xs font-normal text-slate-400">(${escapeHtml(m.MemberID)})</span></td>
+            <td class="px-6 py-3.5"><code class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(m.Code)}</code></td>
+            <td class="px-6 py-3.5 text-slate-600">${escapeHtml(m.PayoutMonth || "TBD")}</td>
+            <td class="px-6 py-3.5 text-right text-slate-700">${formatMoney(deposits)}</td>
+            <td class="px-6 py-3.5 text-right ${cashouts < 0 ? "text-red-600" : "text-slate-400"}">${formatMoney(cashouts)}</td>
+            <td class="px-6 py-3.5 text-right font-bold text-teal-700">${formatMoney(net)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      renderAdminTables();
+    }
+
+    function renderAdminTables() {
+      const filterId = document.getElementById("filterMemberSelect").value;
+      const memberMap = {};
+      state.members.forEach(m => memberMap[m.MemberID] = m.Name);
+
+      let filtered = [...state.contributions];
+      if (filterId && filterId !== "ALL") {
+        filtered = filtered.filter(c => c.MemberID === filterId);
+      }
+      filtered.sort((a, b) => formatDateStr(b.Date).localeCompare(formatDateStr(a.Date)));
+
+      const txBody = document.getElementById("aTxBody");
+      if (filtered.length === 0) {
+        txBody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">No entries recorded yet. Use the form above to add a deposit or mid-month cashout.</td></tr>`;
+        return;
+      }
+
+      txBody.innerHTML = filtered.map(c => {
+        const amt = Number(c.Amount || 0);
+        const isOut = amt < 0;
+        const badge = isOut
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700 border border-red-200">Cashout</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">Deposit</span>`;
+        const amtClass = isOut ? "text-red-600 font-semibold" : "text-teal-700 font-semibold";
+        const amtStr = isOut ? `-${CURRENCY}${Math.abs(amt).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : `+${CURRENCY}${amt.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+        const mName = memberMap[c.MemberID] || c.MemberID;
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-6 py-3.5 whitespace-nowrap text-slate-700">${formatDateStr(c.Date)}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap font-medium text-slate-800">${escapeHtml(mName)}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap">${badge}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap text-slate-600">${escapeHtml(c.Method || "-")}</td>
+            <td class="px-6 py-3.5 text-slate-500">${escapeHtml(c.Notes || c.Reference || "-")}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap text-right ${amtClass}">${amtStr}</td>
+            <td class="px-6 py-3.5 whitespace-nowrap text-right no-print">
+              <button onclick="handleDeleteEntry('${escapeHtml(c.ID)}')" class="text-xs text-red-600 hover:text-red-800 hover:underline font-medium">
+                Delete
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ADD ENTRY (ADMIN)
+    async function handleAddEntry(e) {
+      e.preventDefault();
+      const memberId = document.getElementById("entryMember").value;
+      const amount = parseFloat(document.getElementById("entryAmount").value);
+      const date = document.getElementById("entryDate").value;
+      const method = document.getElementById("entryMethod").value;
+      const notes = document.getElementById("entryNotes").value.trim();
+
+      if (!memberId || isNaN(amount) || amount === 0 || !date) return;
+
+      showLoading(true, amount < 0 ? "Recording mid-month cashout..." : "Saving contribution...");
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            pin: currentCode,
+            action: "add",
+            memberId,
+            amount,
+            date,
+            method,
+            notes
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+          showLoading(false);
+          return;
+        }
+        document.getElementById("entryAmount").value = "";
+        document.getElementById("entryNotes").value = "";
+        await fetchDashboardData(currentCode);
+      } catch (err) {
+        alert("Failed to save entry. Please try again.");
+        showLoading(false);
+      }
+    }
+
+    // DELETE ENTRY (ADMIN)
+    async function handleDeleteEntry(id) {
+      if (!confirm("Delete this transaction from the Google Sheet?")) return;
+      showLoading(true, "Deleting entry...");
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            pin: currentCode,
+            action: "delete",
+            id
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+          showLoading(false);
+          return;
+        }
+        await fetchDashboardData(currentCode);
+      } catch (err) {
+        alert("Failed to delete entry.");
+        showLoading(false);
+      }
+    }
+
+    // CSV EXPORTS
+    function exportMemberCSV() {
+      const m = state.member;
+      const rows = [["Date", "Type", "Method", "Reference", "Notes", "Amount"]];
+      state.contributions.forEach(c => {
+        const amt = Number(c.Amount || 0);
+        rows.push([
+          formatDateStr(c.Date),
+          amt < 0 ? "Cashout" : "Deposit",
+          c.Method || "",
+          c.Reference || "",
+          c.Notes || "",
+          amt.toFixed(2)
+        ]);
+      });
+      downloadCSV(rows, `${m.Name.replace(/\s+/g, "_")}_Thrift_Statement.csv`);
+    }
+
+    function exportAdminCSV() {
+      const memberMap = {};
+      state.members.forEach(m => memberMap[m.MemberID] = m.Name);
+      const rows = [["TransactionID", "Date", "MemberID", "MemberName", "Type", "Method", "Notes", "Amount"]];
+      state.contributions.forEach(c => {
+        const amt = Number(c.Amount || 0);
+        rows.push([
+          c.ID,
+          formatDateStr(c.Date),
+          c.MemberID,
+          memberMap[c.MemberID] || "",
+          amt < 0 ? "Cashout" : "Deposit",
+          c.Method || "",
+          c.Notes || c.Reference || "",
+          amt.toFixed(2)
+        ]);
+      });
+      downloadCSV(rows, `Master_Thrift_Ledger_${new Date().toISOString().split("T")[0]}.csv`);
+    }
+
+    function downloadCSV(rows, filename) {
+      const csvContent = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
