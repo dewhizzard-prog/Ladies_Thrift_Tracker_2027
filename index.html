@@ -361,11 +361,7 @@
             />
           </div>
 
-          <div class="lg:col-span-1 flex flex-col justify-end space-y-1.5">
-            <label class="inline-flex items-center space-x-1.5 cursor-pointer select-none">
-              <input id="entrySendEmailCb" type="checkbox" checked class="rounded text-teal-700 focus:ring-teal-600 h-3.5 w-3.5 border-slate-300" />
-              <span class="text-[11px] font-medium text-slate-600">Email receipt to member</span>
-            </label>
+          <div class="lg:col-span-1 flex items-end">
             <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2 px-4 rounded-lg text-sm transition shadow-sm">
               + Save Entry
             </button>
@@ -484,15 +480,9 @@
           </div>
           <div id="bulkMemberChecklist" class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100"></div>
         </div>
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
-          <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
-            <input id="bulkSendEmailCb" type="checkbox" checked class="rounded text-teal-700 focus:ring-teal-600 h-4 w-4 border-slate-300" />
-            <span class="text-xs font-medium text-slate-700">Email receipt to each selected member</span>
-          </label>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="closeBulkModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="button" onclick="submitBulkCycle()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">Save Selected Entries</button>
-          </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeBulkModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="button" onclick="submitBulkCycle()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">Save Selected Entries</button>
         </div>
       </div>
     </div>
@@ -1127,8 +1117,7 @@ Do you still want to record this cashout?`
             amount,
             date,
             method,
-            notes,
-            sendEmail: document.getElementById("entrySendEmailCb")?.checked ?? true
+            notes
           })
         });
         const data = await res.json();
@@ -1195,8 +1184,7 @@ Do you still want to record this cashout?`
             amount,
             date,
             method,
-            notes,
-            sendEmail: document.getElementById("bulkSendEmailCb")?.checked ?? true
+            notes
           })
         });
         const data = await res.json();
