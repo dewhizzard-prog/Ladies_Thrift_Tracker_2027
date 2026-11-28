@@ -390,6 +390,7 @@
               <tr>
                 <th class="px-5 py-3">Member</th>
                 <th class="px-5 py-3">Code</th>
+                <th class="px-5 py-3">Portal Login</th>
                 <th class="px-5 py-3">This Month</th>
                 <th class="px-5 py-3 text-right">Deposits</th>
                 <th class="px-5 py-3 text-right">Cashouts</th>
@@ -517,6 +518,13 @@
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Payout Month</label>
           <input id="editMemberPayout" type="text" value="Nov 2027" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Portal Login Access</label>
+          <select id="editMemberStatus" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+            <option value="Active">Active (Can Sign In)</option>
+            <option value="Disabled">Disabled (Login Blocked)</option>
+          </select>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeEditMemberModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
@@ -711,6 +719,10 @@
         if (data.error) {
           showLoading(false);
           try { localStorage.removeItem(STORAGE_CODE_KEY); } catch (e) {}
+          document.getElementById("memberView").classList.add("hidden");
+          document.getElementById("adminView").classList.add("hidden");
+          document.getElementById("navActions").classList.add("hidden");
+          document.getElementById("loginView").classList.remove("hidden");
           const errBox = document.getElementById("loginError");
           errBox.textContent = data.error;
           errBox.classList.remove("hidden");
@@ -983,13 +995,25 @@
           ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">Paid (${metrics.depositCount}/${TOTAL_CYCLE_FORTNIGHTS})</span>`
           : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Pending (${metrics.depositCount}/${TOTAL_CYCLE_FORTNIGHTS})</span>`;
 
+        const isDisabled = String(m.Status || "Active").trim().toLowerCase() === "disabled";
+        const statusToggleBtn = isDisabled
+          ? `<button onclick="toggleMemberLoginStatus('${escapeHtml(m.MemberID)}', 'Active')" title="Click to re-enable login" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition">
+               <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>
+               <span>Disabled</span>
+             </button>`
+          : `<button onclick="toggleMemberLoginStatus('${escapeHtml(m.MemberID)}', 'Disabled')" title="Click to disable login" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+               <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+               <span>Active</span>
+             </button>`;
+
         return `
-          <tr class="hover:bg-slate-50/70">
+          <tr class="hover:bg-slate-50/70 ${isDisabled ? "bg-slate-50/80 opacity-75" : ""}">
             <td class="px-5 py-3.5">
               <div class="font-semibold text-slate-800">${escapeHtml(m.Name)} <span class="text-xs font-normal text-slate-400">(${escapeHtml(m.MemberID)})</span></div>
               <div class="text-xs text-slate-400">${escapeHtml(m.Email || "No email set")}</div>
             </td>
             <td class="px-5 py-3.5"><code class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(m.Code)}</code></td>
+            <td class="px-5 py-3.5 whitespace-nowrap no-print">${statusToggleBtn}</td>
             <td class="px-5 py-3.5 whitespace-nowrap">${monthBadge}</td>
             <td class="px-5 py-3.5 text-right text-slate-700">${formatMoney(metrics.deposits)}</td>
             <td class="px-5 py-3.5 text-right ${metrics.cashouts < 0 ? "text-red-600" : "text-slate-400"}">${formatMoney(metrics.cashouts)}</td>
@@ -1262,11 +1286,44 @@ Do you still want to record this cashout?`
       document.getElementById("editMemberEmail").value = m.Email || "";
       document.getElementById("editMemberTarget").value = Number(m.Target || 0);
       document.getElementById("editMemberPayout").value = m.PayoutMonth || "Nov 2027";
+      const isDisabled = String(m.Status || "Active").trim().toLowerCase() === "disabled";
+      document.getElementById("editMemberStatus").value = isDisabled ? "Disabled" : "Active";
       document.getElementById("editMemberModal").classList.remove("hidden");
     }
 
     function closeEditMemberModal() {
       document.getElementById("editMemberModal").classList.add("hidden");
+    }
+
+    async function toggleMemberLoginStatus(memberId, newStatus) {
+      const m = state.members.find(x => x.MemberID === memberId);
+      if (!m) return;
+      const actionVerb = newStatus === "Disabled" ? "disable" : "re-enable";
+      if (!confirm(`Are you sure you want to ${actionVerb} portal login access for ${m.Name}?`)) return;
+
+      showLoading(true, `${newStatus === "Disabled" ? "Disabling" : "Enabling"} login for ${m.Name}...`);
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            pin: currentCode,
+            action: "toggle_member_status",
+            memberId,
+            status: newStatus
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          alert(data.error);
+          showLoading(false);
+          return;
+        }
+        await fetchDashboardData(currentCode);
+        showToast(`${m.Name}'s login is now ${newStatus}.`);
+      } catch (err) {
+        alert("Failed to update login status. Please ensure Apps Script is updated.");
+        showLoading(false);
+      }
     }
 
     async function submitEditMember(e) {
@@ -1275,6 +1332,7 @@ Do you still want to record this cashout?`
       const email = document.getElementById("editMemberEmail").value.trim();
       const target = parseFloat(document.getElementById("editMemberTarget").value) || 0;
       const payoutMonth = document.getElementById("editMemberPayout").value.trim() || "Nov 2027";
+      const status = document.getElementById("editMemberStatus").value || "Active";
 
       closeEditMemberModal();
       showLoading(true, "Updating member profile...");
@@ -1287,7 +1345,8 @@ Do you still want to record this cashout?`
             memberId,
             email,
             target,
-            payoutMonth
+            payoutMonth,
+            status
           })
         });
         const data = await res.json();
