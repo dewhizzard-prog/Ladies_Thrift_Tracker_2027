@@ -83,6 +83,12 @@
             class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-600 focus:border-teal-600 outline-none text-center text-lg font-semibold tracking-widest uppercase"
           />
         </div>
+        <div class="flex items-center justify-between pt-1">
+          <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
+            <input id="rememberDeviceCb" type="checkbox" checked class="rounded text-teal-700 focus:ring-teal-600 h-4 w-4 border-slate-300" />
+            <span class="text-xs text-slate-600 font-medium">Keep me signed in on this device</span>
+          </label>
+        </div>
         <button
           id="loginBtn"
           type="submit"
@@ -167,6 +173,33 @@
             Print / Save PDF
           </button>
         </div>
+      </div>
+
+      <!-- PUSH / LOCAL ALERT OPT-IN & NEW TRANSACTION BANNER -->
+      <div id="notifOptInBanner" class="hidden bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
+        <div class="flex items-center space-x-2.5">
+          <span class="text-teal-700 text-base">🔔</span>
+          <p class="text-xs text-teal-900">
+            <strong>Get Instant Device Alerts:</strong> Enable alerts to see a notification banner whenever new deposits or cashouts are logged.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="requestDeviceNotificationPermission()"
+          class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition whitespace-nowrap self-start sm:self-auto"
+        >
+          Enable Alerts
+        </button>
+      </div>
+
+      <div id="newActivityBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-center justify-between gap-3 no-print">
+        <div class="flex items-center space-x-2.5">
+          <span class="text-amber-700 text-base">✨</span>
+          <p id="newActivityText" class="text-xs font-medium text-amber-950">New ledger update recorded!</p>
+        </div>
+        <button type="button" onclick="document.getElementById('newActivityBanner').classList.add('hidden')" class="text-xs font-semibold text-amber-800 hover:underline">
+          Dismiss
+        </button>
       </div>
 
       <!-- Summary KPI Cards -->
@@ -328,7 +361,11 @@
             />
           </div>
 
-          <div class="lg:col-span-1 flex items-end">
+          <div class="lg:col-span-1 flex flex-col justify-end space-y-1.5">
+            <label class="inline-flex items-center space-x-1.5 cursor-pointer select-none">
+              <input id="entrySendEmailCb" type="checkbox" checked class="rounded text-teal-700 focus:ring-teal-600 h-3.5 w-3.5 border-slate-300" />
+              <span class="text-[11px] font-medium text-slate-600">Email receipt to member</span>
+            </label>
             <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2 px-4 rounded-lg text-sm transition shadow-sm">
               + Save Entry
             </button>
@@ -447,9 +484,15 @@
           </div>
           <div id="bulkMemberChecklist" class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100"></div>
         </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeBulkModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" onclick="submitBulkCycle()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">Save Selected Entries</button>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
+          <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
+            <input id="bulkSendEmailCb" type="checkbox" checked class="rounded text-teal-700 focus:ring-teal-600 h-4 w-4 border-slate-300" />
+            <span class="text-xs font-medium text-slate-700">Email receipt to each selected member</span>
+          </label>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeBulkModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" onclick="submitBulkCycle()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">Save Selected Entries</button>
+          </div>
         </div>
       </div>
     </div>
@@ -501,6 +544,9 @@
       archived: []
     };
 
+    const STORAGE_CODE_KEY = "thrift_saved_access_code_v1";
+    const STORAGE_LAST_TX_PREFIX = "thrift_last_seen_tx_";
+
     document.addEventListener("DOMContentLoaded", () => {
       const today = new Date().toISOString().split("T")[0];
       const dateInput = document.getElementById("entryDate");
@@ -520,6 +566,15 @@
           }
         });
       }
+
+      // Auto-login if access code was saved on this device
+      try {
+        const savedCode = localStorage.getItem(STORAGE_CODE_KEY);
+        if (savedCode) {
+          document.getElementById("accessCode").value = savedCode;
+          fetchDashboardData(savedCode, true);
+        }
+      } catch (e) {}
     });
 
     function showLoading(show, text = "Syncing with Google Sheet...") {
@@ -648,14 +703,15 @@
       await fetchDashboardData(currentCode);
     }
 
-    async function fetchDashboardData(code) {
-      showLoading(true, "Verifying access & loading ledger...");
+    async function fetchDashboardData(code, isAutoLogin = false) {
+      showLoading(true, isAutoLogin ? "Restoring your session..." : "Verifying access & loading ledger...");
       try {
         const res = await fetch(`${API_URL}?code=${encodeURIComponent(code)}`);
         const data = await res.json();
 
         if (data.error) {
           showLoading(false);
+          try { localStorage.removeItem(STORAGE_CODE_KEY); } catch (e) {}
           const errBox = document.getElementById("loginError");
           errBox.textContent = data.error;
           errBox.classList.remove("hidden");
@@ -664,6 +720,14 @@
 
         currentCode = code;
         currentRole = data.role;
+
+        // Persist access code on device if checkbox is checked (or during auto-login)
+        try {
+          const rememberCb = document.getElementById("rememberDeviceCb");
+          if (isAutoLogin || (rememberCb && rememberCb.checked)) {
+            localStorage.setItem(STORAGE_CODE_KEY, code);
+          }
+        } catch (e) {}
 
         document.getElementById("loginView").classList.add("hidden");
         document.getElementById("navActions").classList.remove("hidden");
@@ -698,6 +762,7 @@
       currentRole = "";
       currentLedgerTab = "active";
       state = { member: null, members: [], contributions: [], archived: [] };
+      try { localStorage.removeItem(STORAGE_CODE_KEY); } catch (e) {}
       document.getElementById("accessCode").value = "";
       document.getElementById("loginError").classList.add("hidden");
       document.getElementById("navActions").classList.add("hidden");
@@ -741,6 +806,7 @@
         ? `+${metrics.remFortnights} fortnights @ ${formatMoney(metrics.avgDeposit)} avg`
         : `Payout scheduled for ${m.PayoutMonth || "Nov 2027"}`;
 
+      checkNewMemberTransactions(m, txs);
       document.getElementById("mTxCount").textContent = `${txs.length} ${txs.length === 1 ? "entry" : "entries"}`;
       const tbody = document.getElementById("mTableBody");
 
@@ -771,6 +837,66 @@
           </tr>
         `;
       }).join("");
+    }
+
+    function requestDeviceNotificationPermission() {
+      if (!("Notification" in window)) {
+        showToast("Browser notifications are not supported on this device.");
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === "granted") {
+          document.getElementById("notifOptInBanner")?.classList.add("hidden");
+          showToast("Device alerts enabled!");
+          try {
+            new Notification("Thrift Tracker Alerts Active", {
+              body: "You will be notified here whenever new deposits or cashouts are recorded."
+            });
+          } catch (e) {}
+        } else {
+          showToast("Notification permission was blocked in browser settings.");
+        }
+      });
+    }
+
+    function checkNewMemberTransactions(member, sortedTxs) {
+      // Show opt-in banner if browser supports Notification API and hasn't granted yet
+      const optInBanner = document.getElementById("notifOptInBanner");
+      if (optInBanner && "Notification" in window && Notification.permission === "default") {
+        optInBanner.classList.remove("hidden");
+      } else if (optInBanner) {
+        optInBanner.classList.add("hidden");
+      }
+
+      if (!member || !sortedTxs || sortedTxs.length === 0) return;
+      const latestTx = sortedTxs[0];
+      const latestId = String(latestTx.ID || "");
+      if (!latestId) return;
+
+      const storageKey = STORAGE_LAST_TX_PREFIX + member.MemberID;
+      let prevSeenId = null;
+      try { prevSeenId = localStorage.getItem(storageKey); } catch (e) {}
+
+      if (prevSeenId && prevSeenId !== latestId) {
+        const amt = Number(latestTx.Amount || 0);
+        const typeLabel = amt < 0 ? "Mid-month cashout" : "Deposit";
+        const msg = `New ${typeLabel} of ${formatMoney(Math.abs(amt))} recorded on ${formatDateStr(latestTx.Date)}.`;
+
+        const activityBanner = document.getElementById("newActivityBanner");
+        const activityText = document.getElementById("newActivityText");
+        if (activityBanner && activityText) {
+          activityText.textContent = msg;
+          activityBanner.classList.remove("hidden");
+        }
+
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Thrift Tracker Update", { body: msg });
+          } catch (e) {}
+        }
+      }
+
+      try { localStorage.setItem(storageKey, latestId); } catch (e) {}
     }
 
     function renderAdminDashboard() {
@@ -1001,7 +1127,8 @@ Do you still want to record this cashout?`
             amount,
             date,
             method,
-            notes
+            notes,
+            sendEmail: document.getElementById("entrySendEmailCb")?.checked ?? true
           })
         });
         const data = await res.json();
@@ -1068,7 +1195,8 @@ Do you still want to record this cashout?`
             amount,
             date,
             method,
-            notes
+            notes,
+            sendEmail: document.getElementById("bulkSendEmailCb")?.checked ?? true
           })
         });
         const data = await res.json();
